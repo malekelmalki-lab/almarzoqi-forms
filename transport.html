@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>طلب مواصلات</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:var(--tg-theme-bg-color,#fff); --fg:var(--tg-theme-text-color,#1b1b1f);
+    --hint:var(--tg-theme-hint-color,#8a8f98); --sec:var(--tg-theme-secondary-bg-color,#f2f3f5);
+    --acc:var(--tg-theme-button-color,#2f80ed); --accfg:var(--tg-theme-button-text-color,#fff);
+    --err:#d93025;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+  header{padding:14px 16px 6px}
+  header h1{margin:0;font-size:18px}
+  header p{margin:4px 0 0;color:var(--hint);font-size:13px}
+  form{padding:4px 12px 90px}
+  fieldset{border:0;margin:10px 0;padding:12px;border-radius:12px;background:var(--sec)}
+  legend{font-weight:600;font-size:13px;color:var(--hint);padding:0 2px;display:block;width:100%;margin-bottom:6px}
+  .row{clear:both}
+  label{display:block;margin:8px 0 4px;font-size:13px}
+  label small{color:var(--hint);font-weight:400}
+  input,select,textarea{width:100%;padding:10px;border:1px solid rgba(127,127,127,.25);border-radius:9px;
+    background:var(--bg);color:var(--fg);font:inherit}
+  textarea{min-height:70px;resize:vertical}
+  .row{display:flex;gap:8px}.row>div{flex:1;min-width:0}
+  .hide{display:none}
+  .bad{border-color:var(--err)!important}
+  .msg{color:var(--err);font-size:13px;margin:8px 4px;min-height:1em}
+  .chk{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .chk input{width:auto}
+  #send{position:fixed;bottom:0;left:0;right:0;margin:0;padding:14px;border:0;background:var(--acc);
+    color:var(--accfg);font-size:16px;font-weight:600}
+  .ages select{margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚗 طلب مواصلات / Трансфер</h1>
+  <p id="who"></p>
+</header>
+<form id="f" novalidate>
+  <fieldset>
+    <legend>الخدمة / Услуга</legend>
+    <label>نوع السيارة / Автомобиль</label><select id="car" required></select>
+    <label>الخدمة / Услуга</label><select id="svc" required></select>
+    <div class="row">
+      <div><label>التاريخ / Дата</label><input type="date" id="date" required></div>
+      <div><label id="tlab">الوقت / Время</label><input type="time" id="time" required></div>
+    </div>
+  </fieldset>
+
+  <fieldset id="airBox" class="hide">
+    <legend>الطيران / Рейс</legend>
+    <div class="row">
+      <div><label id="aplab">المطار / Аэропорт</label><select id="ap"></select></div>
+      <div><label>رقم الرحلة / Рейс <small>(اختياري)</small></label><input id="fl" placeholder="SU205"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>المسار / Маршрут</legend>
+    <div id="fromBox"><label id="fromlab">من / Откуда</label><input id="from"></div>
+    <div id="toBox"><label id="tolab">إلى / Куда</label><input id="to"></div>
+  </fieldset>
+
+  <fieldset id="retBox" class="hide">
+    <legend>العودة إلى المطار / Обратно</legend>
+    <div class="row">
+      <div><label>تاريخ العودة / Дата</label><input type="date" id="rdate"></div>
+      <div><label>وقت الانطلاق / Время подачи</label><input type="time" id="rtime"></div>
+    </div>
+    <div class="row">
+      <div><label>مطار العودة / Аэропорт</label><select id="rap"></select></div>
+      <div><label>رحلة العودة / Рейс <small>(اختياري)</small></label><input id="rfl"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>الركاب / Пассажиры</legend>
+    <div class="row">
+      <div><label>الأشخاص / Человек</label><input type="number" id="persons" min="1" inputmode="numeric" value="1"></div>
+      <div><label>الأطفال / Дети</label><select id="kids"></select></div>
+      <div><label>الحقائب / Багаж</label><input type="number" id="lug" min="0" inputmode="numeric" value="0"></div>
+    </div>
+    <div id="ages" class="ages"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>الدفع / Оплата</legend>
+    <div class="row">
+      <div><label>المبلغ ₽ / Сумма</label><input type="number" id="amount" min="0" step="any" inputmode="decimal"></div>
+      <div><label>طريقة الدفع / Оплата</label><select id="pay"></select></div>
+    </div>
+    <label>ملاحظات / Примечания</label><textarea id="notes" placeholder="مثلاً: كرسي طفل، لافتة باسم العميل"></textarea>
+    <label class="chk"><input type="checkbox" id="tickets"> سأرسل صور التذاكر بعد الإرسال / Пришлю фото билетов</label>
+  </fieldset>
+  <div class="msg" id="msg"></div>
+</form>
+<button id="send" type="button">إرسال الطلب / Отправить</button>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+function dec(h){ try{ h=h.replace(/-/g,'+').replace(/_/g,'/'); while(h.length%4) h+='=';
+  return JSON.parse(decodeURIComponent(escape(atob(h)))); }catch(e){ return null; } }
+const C = dec(location.hash.slice(1)) || {cars:[],svcs:[],aps:[],ages:[],pay:[],air:[]};
+const $ = id => document.getElementById(id);
+function fill(sel, items, ph){ sel.innerHTML = (ph?`<option value="">${ph}</option>`:'') +
+  items.map(x=>{const v=Array.isArray(x)?x[1]:x, t=Array.isArray(x)?x[0]:x; return `<option value="${v.replace(/"/g,'&quot;')}">${t}</option>`}).join(''); }
+fill($('car'), C.cars, '— اختر / Выберите —');
+fill($('svc'), C.svcs, '— اختر / Выберите —');
+fill($('ap'), C.aps, '— اختر / Выберите —');
+fill($('rap'), [['نفس مطار الوصول / Тот же','']].concat(C.aps));
+fill($('pay'), C.pay, '— اختر / Выберите —');
+fill($('kids'), ['0','1','2','3','4','5','6']);
+$('date').min = C.today || ''; $('rdate').min = C.today || '';
+if (C.ref) $('who').textContent = `${C.ref}${C.client? ' — '+C.client : ''}`;
+
+function view(){
+  const s = $('svc').value, air = C.air.includes(s), both = s===C.both, pick = s===C.pick, drop = s===C.drop;
+  $('airBox').classList.toggle('hide', !air);
+  $('retBox').classList.toggle('hide', !both);
+  $('fromBox').classList.toggle('hide', pick);
+  $('toBox').classList.toggle('hide', drop);
+  $('tlab').textContent = (pick||both) ? 'وقت الهبوط / Время прилёта' : 'وقت الانطلاق / Время подачи';
+  $('aplab').textContent = drop ? 'مطار المغادرة / Аэропорт вылета' : 'مطار الوصول / Аэропорт прилёта';
+  $('fromlab').textContent = both ? 'مكان الانطلاق إلى المطار عند العودة / Откуда обратно' : (drop ? 'مكان الانطلاق / Откуда' : 'من / Откуда');
+  $('tolab').textContent = (pick||both) ? 'الوجهة بعد المطار / Куда после аэропорта' : 'إلى / Куда';
+}
+function ages(){
+  const n = +$('kids').value, box = $('ages'), cur = [...box.querySelectorAll('select')].map(x=>x.value);
+  box.innerHTML = '';
+  for (let i=0;i<n;i++){ const s=document.createElement('select'); fill(s, C.ages, `عمر الطفل ${i+1} / Возраст`); if(cur[i]) s.value=cur[i]; box.appendChild(s); }
+}
+$('svc').onchange = view; $('kids').onchange = ages; view();
+
+function val(){
+  document.querySelectorAll('.bad').forEach(x=>x.classList.remove('bad'));
+  const s=$('svc').value, air=C.air.includes(s), both=s===C.both, pick=s===C.pick, drop=s===C.drop, need=[];
+  need.push('car','svc','date','time','persons','amount','pay');
+  if (air) need.push('ap');
+  if (!drop) need.push('to');
+  if (!pick) need.push('from');
+  if (both) need.push('rdate','rtime');
+  let bad = need.filter(id => !String($(id).value||'').trim());
+  if (+$('persons').value < 1) bad.push('persons');
+  if (both && $('rdate').value && $('date').value && $('rdate').value < $('date').value) bad.push('rdate');
+  [...$('ages').querySelectorAll('select')].forEach(x=>{ if(!x.value){ x.classList.add('bad'); bad.push('ages'); } });
+  bad.forEach(id => $(id) && $(id).classList.add('bad'));
+  return bad.length===0;
+}
+function send(){
+  if (!val()){ $('msg').textContent = 'أكمل الحقول المعلّمة بالأحمر / Заполните отмеченные поля'; if(tg) tg.HapticFeedback.notificationOccurred('error'); return; }
+  const d = {form:'transport', car:$('car').value, svc:$('svc').value, date:$('date').value, time:$('time').value,
+    ap:$('ap').value, fl:$('fl').value.trim(), from:$('from').value.trim(), to:$('to').value.trim(),
+    rdate:$('rdate').value, rtime:$('rtime').value, rap:$('rap').value, rfl:$('rfl').value.trim(),
+    persons:$('persons').value, lug:$('lug').value, ages:[...$('ages').querySelectorAll('select')].map(x=>x.value),
+    amount:$('amount').value, pay:$('pay').value, notes:$('notes').value.trim(), tickets:$('tickets').checked};
+  const s = JSON.stringify(d);
+  if (new Blob([s]).size > 4000){ $('msg').textContent='الملاحظات طويلة جداً / Слишком длинный текст'; return; }
+  if (tg && tg.sendData) tg.sendData(s); else $('msg').textContent = 'افتح النموذج من داخل تيليغرام / Откройте в Telegram';
+}
+$('send').onclick = send;
+document.addEventListener('input', e => { if (e.target.classList) e.target.classList.remove('bad'); $('msg').textContent=''; });
+document.addEventListener('change', e => { if (e.target.classList) e.target.classList.remove('bad'); });
+</script>
+</body>
+</html>
